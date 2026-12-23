@@ -1,0 +1,16 @@
+# Harmful training data, adapters and generations are never committed
+data/
+adapters/
+outputs*/
+logs/
+bundles/
+*.tar.gz
+*.pt
+*.safetensors
+
+# Environments and caches
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env
