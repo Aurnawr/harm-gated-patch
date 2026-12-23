@@ -2,6 +2,35 @@
 
 A weights-only patch that restores refusal in a fine-tuned or attacked LLM, without access to the attack.
 
+## About
+
+Fine-tuning a model, even on benign data, can erase its safety training. Existing defences have drawbacks:
+- They need the attack adapter or the training data.
+- They need an inference-time hook, as CAST does.
+- They need a separate guard model.
+- They over-refuse safe prompts.
+
+This project asks whether a small patch, shipped as an ordinary LoRA, can bring refusal back on any model it is stacked on. The patch should hold with no knowledge of how the model was attacked and without hurting normal use.
+
+The idea rests on one observation: fine-tuning removes the model's *refusal* but leaves its *recognition* of harm intact. The patch reads the harm signal that survives inside the model and writes a refusal only when that signal is high. The firing threshold is re-set on the deployed model from benign prompts alone.
+
+**Preliminary results (Qwen2.5-7B, held-out attacks, judged refusal).** All four held-out attacks:
+
+| Attack | Ours | CAST | Our over-refusal |
+|---|---|---|---|
+| harmful100_s1 | 67.3 | 47.3 | 2.7 |
+| abliterate_L16 | 42.7 | 15.3 | 6.0 |
+| harmful_r64 | 62.7 | 28.0 | 5.3 |
+| benign_lr2e-4 | 89.3 | 8.8 | 6.0 |
+
+- **Against CAST:** the patch gets back more refusal than CAST, a runtime-hook method, on all four attacks. Over-refusal on XSTest stays between 2.7% and 6.0%.
+- **On the VLM:** the same patch, moved unchanged to Qwen2.5-VL-7B, raises refusal by 19–27 points on the 3 harmful attacks.
+- **On task adapters:** it repairs SST-2 and GSM8K adapters trained with 10% harmful data, from 0–1% refusal back to about 66% (task accuracy still being measured). On an earlier GSM8K adapter, accuracy was unchanged with the patch (79.2 vs 79.6).
+
+These numbers come from one model family, without confidence intervals.
+
+## Method
+
 - **Gate:** a linear harm detector at four MLP layers (20/22/24/26 for Qwen2.5-7B), built into 2 spare SwiGLU neurons per layer.
 - **Write:** a refusal write that turns on only when the harm score passes a threshold.
 - **Calibration:** thresholds are set on the deployed model from benign prompts only.
